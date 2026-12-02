@@ -221,6 +221,27 @@ async function initDB() {
       ADD COLUMN IF NOT EXISTS resume_original TEXT NOT NULL DEFAULT '',
       ADD COLUMN IF NOT EXISTS resume_size BIGINT NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS resume_mime TEXT NOT NULL DEFAULT '';
+    CREATE TABLE IF NOT EXISTS franchise_leads (
+      id BIGSERIAL PRIMARY KEY,
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      name TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      region TEXT NOT NULL DEFAULT '',
+      experience TEXT NOT NULL DEFAULT '',
+      message TEXT NOT NULL DEFAULT '',
+      consent_at TIMESTAMPTZ,
+      attr JSONB NOT NULL DEFAULT '{}'::jsonb,
+      landing TEXT NOT NULL DEFAULT '',
+      ua TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'new',
+      note TEXT NOT NULL DEFAULT '',
+      dup BOOLEAN NOT NULL DEFAULT FALSE,
+      updated_at TIMESTAMPTZ,
+      updated_by TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS franchise_leads_phone_idx ON franchise_leads (phone);
+    ALTER TABLE franchise_leads
+      ADD COLUMN IF NOT EXISTS store TEXT NOT NULL DEFAULT '';
   `);
 }
 
@@ -752,6 +773,142 @@ app.patch('/api/join/applications/:id', async (req, res) => {
   if (b.note !== undefined) patch.note = clip(b.note, 1000);
   const app = await joinPatch(Number(req.params.id), patch, adminName(req));
   res.json({ success: !!app, application: app || undefined });
+});
+
+// ───────────────────────────────────────────────────────────────────────────
+// 1인샵 가맹 상담 랜딩 (/franchise) — 창업 상담 신청 수집
+//   - 랜딩: GET /franchise        (GTM_ID, META_PIXEL_ID 가 있으면 추적 코드 주입)
+//   - 신청: POST /api/franchise/lead
+//   - 관리: GET /franchise/admin, GET /api/franchise/leads, PATCH /api/franchise/leads/:id (x-admin-password)
+// ───────────────────────────────────────────────────────────────────────────
+const FR_STATUS = ['new', 'contacted', 'meeting', 'contracted', 'hold', 'cancelled'];
+const FR_EXPERIENCE = ['first', 'beauty', 'owner'];
+const FR_STORE = ['have', 'looking', 'none']; // 점포 유무: 있음 / 알아보는 중 / 아직 없음
+const FR_FILE = path.join(DATA_DIR, 'franchise_leads.json');
+
+function readFrJson() {
+  if (!fs.existsSync(FR_FILE)) return [];
+  try { return JSON.parse(fs.readFileSync(FR_FILE, 'utf8')); } catch { return []; }
+}
+function writeFrJson(list) { fs.writeFileSync(FR_FILE, JSON.stringify(list, null, 2), 'utf8'); }
+
+function frRowToLead(r) {
+  return {
+    id: Number(r.id), createdAt: r.created_at, name: r.name, phone: r.phone,
+    region: r.region, experience: r.experience, store: r.store || '', message: r.message, consentAt: r.consent_at,
+    attr: r.attr || {}, landing: r.landing, status: r.status, note: r.note, dup: r.dup,
+    updatedAt: r.updated_at || null, updatedBy: r.updated_by || '',
+  };
+}
+
+async function frFindByPhone(phone) {
+  if (pool) { const r = await pool.query('SELECT id FROM franchise_leads WHERE phone=$1 LIMIT 1', [phone]); return r.rows.length > 0; }
+  return readFrJson().some(l => l.phone === phone);
+}
+
+async function frInsert(lead) {
+  if (pool) {
+    const r = await pool.query(
+      `INSERT INTO franchise_leads (name, phone, region, experience, store, message, consent_at, attr, landing, ua, dup)
+       VALUES ($1,$2,$3,$4,$5,$6,NOW(),$7,$8,$9,$10) RETURNING id`,
+      [lead.name, lead.phone, lead.region, lead.experience, lead.store, lead.message, JSON.stringify(lead.attr), lead.landing, lead.ua, lead.dup]);
+    return Number(r.rows[0].id);
+  }
+  const list = readFrJson();
+  const id = list.reduce((m, l) => Math.max(m, l.id || 0), 0) + 1;
+  list.push({ id, createdAt: new Date().toISOString(), consentAt: new Date().toISOString(), status: 'new', note: '', ...lead });
+  writeFrJson(list);
+  return id;
+}
+
+async function frList() {
+  if (pool) { const r = await pool.query('SELECT * FROM franchise_leads ORDER BY id DESC'); return r.rows.map(frRowToLead); }
+  return readFrJson().slice().reverse().map(({ ua, ...rest }) => rest);
+}
+
+// 관리자가 바꿀 수 있는 값은 상태와 메모뿐
+async function frPatch(id, patch, by) {
+  const keys = ['status', 'note'].filter(k => patch[k] !== undefined);
+  if (!keys.length) return null;
+  if (pool) {
+    const sets = keys.map((k, i) => `${k}=$${i + 2}`);
+    const vals = keys.map(k => patch[k]);
+    sets.push('updated_at=NOW()', `updated_by=$${keys.length + 2}`); vals.push(by || '');
+    const r = await pool.query(`UPDATE franchise_leads SET ${sets.join(', ')} WHERE id=$1 RETURNING *`, [id, ...vals]);
+    return r.rows[0] ? frRowToLead(r.rows[0]) : null;
+  }
+  const list = readFrJson();
+  const l = list.find(x => Number(x.id) === Number(id));
+  if (!l) return null;
+  keys.forEach(k => { l[k] = patch[k]; });
+  l.updatedAt = new Date().toISOString(); l.updatedBy = by || '';
+  writeFrJson(list);
+  const { ua, ...rest } = l; return rest;
+}
+
+function sendFranchisePage(req, res) {
+  // 짧은 판(/franchise/s)은 s.html, 나머지(A안·B안)는 index.html
+  const file = /^\/franchise\/s\/?$/.test(req.path) ? 'public/franchise/s.html' : 'public/franchise/index.html';
+  fs.readFile(path.join(__dirname, file), 'utf8', (err, html) => {
+    if (err) return res.status(500).send('landing not found');
+    const t = trackingHtml();
+    res.set('Cache-Control', 'no-cache');
+    res.type('html').send(html.replace('<!--@TRACKING_HEAD-->', t.head).replace('<!--@TRACKING_BODY-->', t.body));
+  });
+}
+// /franchise/b: 같은 파일, 첫 화면과 장 순서만 다른 B안(페이지 안 스크립트가 주소를 보고 바꿈). 신청의 landing 주소로 A/B를 구분합니다.
+app.get(['/franchise', '/franchise/', '/franchise/index.html', '/franchise/b', '/franchise/b/', '/franchise/s', '/franchise/s/'], sendFranchisePage);
+app.get('/franchise/admin', (req, res) => res.sendFile(path.join(__dirname, 'public/franchise/admin.html')));
+
+app.post('/api/franchise/lead', async (req, res) => {
+  try {
+    const b = req.body || {};
+    // 허니팟: 봇은 성공한 것처럼 응답하고 저장하지 않음
+    if (b.website) return res.json({ ok: true, id: 0 });
+    if (tooMany(clientIp(req))) return res.status(429).json({ ok: false, message: '잠시 후 다시 시도해 주세요.' });
+
+    const name = clip(b.name, 20).trim();
+    const phone = String(b.phone || '').replace(/\D/g, '');
+    if (name.length < 2) return res.status(400).json({ ok: false, message: '성함을 입력해 주세요.' });
+    if (!/^01[016789]\d{7,8}$/.test(phone)) return res.status(400).json({ ok: false, message: '연락처를 확인해 주세요.' });
+    if (b.consent !== true) return res.status(400).json({ ok: false, message: '개인정보 수집·이용에 동의해 주세요.' });
+
+    const attrIn = b.attr && typeof b.attr === 'object' ? b.attr : {};
+    const attr = {};
+    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid', 'gclid', 'n_media', 'n_query', 'n_ad', 'referrer', 'angle'].forEach(k => {
+      if (attrIn[k]) attr[k] = clip(attrIn[k], 300);
+    });
+
+    const lead = {
+      name, phone,
+      region: clip(b.region, 40).trim(),
+      experience: FR_EXPERIENCE.includes(b.experience) ? b.experience : '',
+      store: FR_STORE.includes(b.store) ? b.store : '',
+      message: clip(b.message, 500).trim(),
+      attr, landing: clip(b.landing, 300), ua: clip(req.headers['user-agent'], 300),
+      dup: await frFindByPhone(phone),
+    };
+    const id = await frInsert(lead);
+    res.json({ ok: true, id, dup: lead.dup });
+  } catch (e) {
+    console.error('franchise lead save failed:', e.message);
+    res.status(500).json({ ok: false, message: '일시적으로 접수가 어렵습니다. 잠시 후 다시 시도해 주세요.' });
+  }
+});
+
+app.get('/api/franchise/leads', async (req, res) => {
+  if (!adminOk(req)) return res.status(401).json({ success: false, message: '비밀번호가 올바르지 않습니다.' });
+  const data = await frList();
+  res.json({ success: true, data, total: data.length, serverTime: new Date().toISOString() });
+});
+
+app.patch('/api/franchise/leads/:id', async (req, res) => {
+  if (!adminOk(req)) return res.status(401).json({ success: false });
+  const b = req.body || {}; const patch = {};
+  if (b.status !== undefined) { if (!FR_STATUS.includes(b.status)) return res.status(400).json({ success: false }); patch.status = b.status; }
+  if (b.note !== undefined) patch.note = clip(b.note, 1000);
+  const lead = await frPatch(Number(req.params.id), patch, adminName(req));
+  res.json({ success: !!lead, lead: lead || undefined });
 });
 
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
