@@ -499,6 +499,34 @@ function adminName(req) {
 }
 function clip(v, n) { return String(v == null ? '' : v).slice(0, n); }
 
+// ── 새 신청 슬랙 알림 ─────────────────────────────────────────────────────
+// Railway 변수 SLACK_WEBHOOK_URL(슬랙 '수신 웹후크' 주소)이 있으면, 신청이 저장될 때 그 채널로 알림을 보냅니다.
+// 변수가 없으면 아무것도 안 하고, 알림이 실패해도 신청 저장·응답에는 영향이 없습니다(기다리지 않음).
+const SITE_URL = 'https://scalpitform.com';
+function slackEsc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function fmtPhone(p) { return String(p || '').replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3'); }
+function leadSource(attr, landing) {
+  const a = attr || {}; const l = String(landing || '');
+  const page = /\/franchise\/s(?:[/?#]|$)/.test(l) ? '짧은 판' : /\/franchise\/b(?:[/?#]|$)/.test(l) ? 'B안' : /\/franchise(?:[/?#]|$)/.test(l) ? '긴 판' : '';
+  let from = [a.utm_source, a.utm_campaign, a.utm_content].filter(Boolean).join(' / ');
+  if (!from && a.fbclid) from = '메타 (utm 없음)';
+  if (!from && a.gclid) from = '구글 (utm 없음)';
+  if (!from && a.n_media) from = '네이버 ' + a.n_media;
+  if (!from && a.referrer) { try { from = new URL(a.referrer).hostname; } catch { from = a.referrer; } }
+  return [page, from || '직접 방문'].filter(Boolean).join(' · ');
+}
+function notifySlack(lines) {
+  const url = process.env.SLACK_WEBHOOK_URL;
+  if (!url || typeof fetch !== 'function') return;
+  fetch(url, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: lines.filter(Boolean).join('\n') }),
+    signal: AbortSignal.timeout(5000),
+  }).then(r => { if (!r.ok) console.error('slack notify failed:', r.status); })
+    .catch(e => console.error('slack notify failed:', e.message));
+}
+function notifyHead(title, id, dup) { return `*🔔 ${title}* #${id}${dup ? '  _(전에 신청했던 번호)_' : ''}`; }
+
 function trackingHtml() {
   const gtm = (process.env.GTM_ID || '').replace(/[^A-Za-z0-9-]/g, '');
   const pixel = (process.env.META_PIXEL_ID || '').replace(/[^0-9]/g, '');
@@ -554,6 +582,14 @@ app.post('/api/academy/lead', async (req, res) => {
       dup: await academyFindByPhone(phone),
     };
     const id = await academyInsert(lead);
+    const ses = { both: '아무 날짜', waitlist: '다음 기수 알림' }[lead.session] || lead.session.replace(/^(\d\d)(\d\d)$/, (_, m, d) => `${+m}/${+d}`);
+    notifySlack([
+      notifyHead('아카데미 신청', id, lead.dup),
+      `${slackEsc(name)} · ${fmtPhone(phone)}`,
+      [`희망 날짜 ${ses}`, lead.purpose && `목적 ${lead.purpose}`].filter(Boolean).join(' · '),
+      `유입: ${slackEsc(leadSource(attr, lead.landing))}`,
+      `<${SITE_URL}/academy/admin|관리 화면 열기>`,
+    ]);
     res.json({ ok: true, id, token: lead.token });
   } catch (e) {
     console.error('academy lead save failed:', e.message);
@@ -736,6 +772,15 @@ app.post('/api/join/application', async (req, res) => {
       dup: await joinFindByPhone(phone),
     };
     const id = await joinInsert(application);
+    const BR = { dongtan: '동탄', cheonan: '천안', gwanggyo: '광교', apgujeong: '압구정', any: '어디든' };
+    const CR = { none: '신입', under1: '1년 미만', under3: '3년 미만', '1to3': '1~3년', over3: '3년 이상' };
+    notifySlack([
+      notifyHead('채용 지원', id, application.dup),
+      `${slackEsc(name)} · ${fmtPhone(phone)}`,
+      `희망 지점 ${branches.map(v => BR[v] || v).join(', ')} · 경력 ${CR[career] || career}`,
+      application.field && `관련 경력: ${slackEsc(application.field)}`,
+      `<${SITE_URL}/join/admin|관리 화면 열기>`,
+    ]);
     res.json({ ok: true, id, dup: application.dup });
   } catch (e) {
     console.error('join application save failed:', e.message);
@@ -889,6 +934,16 @@ app.post('/api/franchise/lead', async (req, res) => {
       dup: await frFindByPhone(phone),
     };
     const id = await frInsert(lead);
+    const EXP = { first: '처음 창업', beauty: '뷰티 경력', owner: '매장 운영 중' };
+    const STORE = { have: '점포 있음', looking: '점포 알아보는 중', none: '점포 없음' };
+    notifySlack([
+      notifyHead('가맹 상담 신청', id, lead.dup),
+      `${slackEsc(name)} · ${fmtPhone(phone)}`,
+      [lead.region && `지역 ${slackEsc(lead.region)}`, EXP[lead.experience], STORE[lead.store]].filter(Boolean).join(' · '),
+      lead.message && `> ${slackEsc(lead.message).replace(/\n/g, '\n> ')}`,
+      `유입: ${slackEsc(leadSource(attr, lead.landing))}`,
+      `<${SITE_URL}/franchise/admin|관리 화면 열기>`,
+    ]);
     res.json({ ok: true, id, dup: lead.dup });
   } catch (e) {
     console.error('franchise lead save failed:', e.message);
