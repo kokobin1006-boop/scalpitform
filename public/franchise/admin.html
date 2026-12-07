@@ -330,7 +330,9 @@ textarea.note{width:100%;min-height:40px;max-height:120px;background:#0f0b0c;bor
     var opts = ST.map(function(s){return '<option value="'+s+'"'+(s===a.status?' selected':'')+'>'+ST_LABEL[s]+'</option>'}).join('');
     var dash = '<span style="color:var(--faint)">—</span>';
     var at2 = a.attr || {};
-    var src = [at2.utm_source, at2.utm_campaign, at2.utm_content, at2.angle ? '소재:' + at2.angle : ''].filter(Boolean).map(esc).join(' · ');
+    var lp = String(a.landing||'').split('?')[0].replace(/\/$/,'');
+    var page = lp==='/franchise/s' ? '짧은 판' : lp==='/franchise/b' ? 'B안' : lp ? '긴 판' : '';
+    var src = [page ? '<b>'+page+'</b>' : '', at2.utm_source, at2.utm_campaign, at2.utm_content, at2.angle ? '소재:' + at2.angle : ''].filter(Boolean).map(function(x,i){return i===0&&page?x:esc(x)}).join(' · ');
     return (
       '<tr>'+
         '<td class="id">#'+a.id+(a.dup?'<span class="dup-tag">중복</span>':'')+'</td>'+
