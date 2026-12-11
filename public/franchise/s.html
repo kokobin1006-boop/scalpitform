@@ -2096,7 +2096,11 @@ body::after{content:"";position:fixed;inset:0;z-index:60;pointer-events:none;bac
 .c2{max-width:420px;margin:clamp(22px,2.6vw,32px) auto 0;padding-top:18px;border-top:1px solid rgba(255,255,255,.22)}
 .c2-r{display:flex;justify-content:space-between;align-items:baseline;margin:0;font-size:15px;color:rgba(255,255,255,.8)}
 .c2-r b{font-size:24px;font-weight:700;color:#fff;letter-spacing:-.02em}
-.c2-in{margin:14px 0 0;font-size:12.5px;line-height:1.7;color:rgba(255,255,255,.55);text-align:left}
+.c2-in{margin:14px 0 0;font-size:12.5px;line-height:1.7;color:rgba(255,255,255,.62);text-align:left}
+.c2-o{margin:12px 0 0;padding:10px 12px;background:var(--red);color:#fff;font-size:14px;font-weight:600;text-align:left}
+.c2-o b{font-weight:800}
+.c2-o s{opacity:.6}
+.c2-o em{font-style:normal;font-size:1.25em;font-weight:800}
 .pst--bill .wrap{display:block!important}
 .pst--bill .bill-l{text-align:center}
 
@@ -2264,9 +2268,10 @@ if(location.protocol === 'file:'){
       </div>
       <div class="c2">
         <p class="c2-r"><span>베드 2대 · 10평</span><b><span class="n">5,000</span>만원~</b></p>
-        <p class="c2-in">가맹비 · 교육 · 인테리어 · 장비 · 초도 제품 · 간판 포함<br>점포 보증금 · 부가세 별도</p>
+        <p class="c2-in">인테리어 · 장비·집기 포함<br>가맹비·교육비 · 초도 제품 · 간판 · 철거 · 냉난방 · 점포 보증금 · 부가세 별도</p>
+        <p class="c2-o"><b>10호점까지</b> 가맹비·교육비 <s>1,000만원</s> <em>500만원</em></p>
       </div>
-      <p class="pst-n keep">※ 금액은 평수와 점포 상태에 따라 달라집니다.<span class="only-pc"> 가맹비부터 간판까지 모두 포함한 금액이며 점포 보증금과 부가세는 별도입니다. 권리금이 있는 자리는 권리금이 따로 듭니다.</span></p>
+      <p class="pst-n keep">※ 금액은 평수와 점포 상태에 따라 달라집니다.<span class="only-pc"> 인테리어와 장비·집기 금액이며, 초도 제품·간판·철거·냉난방은 점포마다 달라 따로 견적을 드립니다. 권리금이 있는 자리는 권리금이 따로 듭니다.</span></p>
     </div>
   </div>
 
@@ -2278,18 +2283,19 @@ if(location.protocol === 'file:'){
     <div class="wrap" data-rv>
       <div class="sh-h">
         <p class="sh-k">그래서 순수익은요?</p>
-        <h3>한 달에<br><em><span class="n">1,730</span>만원</em>이 남습니다</h3>
+        <h3>한 달에<br><em><span class="n">1,430</span>만원</em>이 남습니다</h3>
       </div>
       <div class="sh-b pl2">
-        <p class="pl2-bar" role="img" aria-label="한 달 매출 3,000만원 가운데 나가는 돈이 1,270만원, 순수익이 1,730만원으로 58퍼센트입니다."><i class="c" style="--w:42.3"><small>나가는 돈</small><b class="n">42%</b></i><i class="p" style="--w:57.7"><small>남는 돈</small><b class="n">58%</b></i></p>
+        <p class="pl2-bar" role="img" aria-label="한 달 매출 3,000만원 가운데 나가는 돈이 1,570만원, 순수익이 1,430만원으로 48퍼센트입니다."><i class="c" style="--w:52.3"><small>나가는 돈</small><b class="n">52%</b></i><i class="p" style="--w:47.7"><small>남는 돈</small><b class="n">48%</b></i></p>
         <ul class="pl2-l">
           <li class="in"><span>한 달 매출<small>하루 8명 × 12.5만원 × 30일</small></span><b>3,000</b></li>
           <li class="out"><span>인건비<small>직원 2명</small></span><b>− 500</b></li>
           <li class="out"><span>제품<small>매출의 10%</small></span><b>− 300</b></li>
           <li class="out"><span>마케팅<small>매출의 10%</small></span><b>− 300</b></li>
           <li class="out"><span>월세 · 관리비<small>10평 가정</small></span><b>− 110</b></li>
+          <li class="out"><span>본사 로열티<small>매출의 10%</small></span><b>− 300</b></li>
           <li class="out"><span>카드 수수료<small>2%</small></span><b>− 60</b></li>
-          <li class="tot"><span>한 달 순수익<small>매출의 58%</small></span><b><span class="n">1,730</span>만원</b></li>
+          <li class="tot"><span>한 달 순수익<small>매출의 48%</small></span><b><span class="n">1,430</span>만원</b></li>
         </ul>
       </div>
       <p class="note">※ 단위 만원. 원장 인건비와 세금을 빼기 전의 계산 예시입니다.<span class="only-pc"> 인건비 500만원은 주 7일 운영에 필요한 직원 2명 기준이고, 월세·관리비 110만원은 10평 기준 가정입니다. 회원권 결제는 이 계산에 넣지 않았습니다.</span></p>
@@ -2298,11 +2304,11 @@ if(location.protocol === 'file:'){
 
   <div class="pst pst--wine back">
     <div class="wrap" data-rv>
-      <p class="pst-q">5,000만원, 언제 되찾나요?</p>
-      <h2 id="h-back" class="pst-big b1"><small>회수 기간</small><b><span class="n">3</span>개월</b></h2>
-      <p class="b1-m">회원권 매출까지 넣으면 <b>1.2개월</b></p>
-      <p class="b1-c">개설비 5,000만원 ÷ 한 달 순수익 1,730만원</p>
-      <p class="pst-n">※ 단순 계산입니다.<span class="only-pc"> 순수익을 모두 개설비 회수에 쓴다고 보았고, 원장 인건비, 세금, 점포 보증금, 부가세는 넣지 않았습니다.</span></p>
+      <p class="pst-q">처음 들인 5,500만원, 언제 되찾나요?</p>
+      <h2 id="h-back" class="pst-big b1"><small>회수 기간</small><b><span class="n">3.8</span>개월</b></h2>
+      <p class="b1-m">회원권 매출까지 넣으면 <b>1.6개월</b></p>
+      <p class="b1-c">개설비 5,000만원 + 가맹비·교육비 500만원 ÷ 한 달 순수익 1,430만원</p>
+      <p class="pst-n">※ 단순 계산입니다.<span class="only-pc"> 순수익을 모두 회수에 쓴다고 보았고, 초도 제품·간판·철거·냉난방, 원장 인건비, 세금, 점포 보증금, 부가세는 넣지 않았습니다.</span></p>
     </div>
   </div>
 </section>
@@ -2883,9 +2889,9 @@ if(location.protocol === 'file:'){
 
   try{
     var HV = {
-      profit:['한 달 순수익', '1,730', '만원', '※ 하루 8명·주 7일·베드 2대 기준 계산 예시이며 수익을 보장하지 않습니다.'],
-      back:['회수 기간', '3', '개월', '※ 개설비 5,000만원 ÷ 한 달 순수익 1,730만원. 계산 예시이며 회수 기간을 보장하지 않습니다.'],
-      cost:['창업비용', '3,500', '만원~', '※ 베드 1대 기준입니다. 점포 보증금과 부가세는 별도입니다.'],
+      profit:['한 달 순수익', '1,430', '만원', '※ 하루 8명·주 7일·베드 2대 기준 계산 예시이며 수익을 보장하지 않습니다.'],
+      back:['회수 기간', '3.8', '개월', '※ 개설비 5,000만원과 가맹비·교육비 500만원 ÷ 한 달 순수익 1,430만원. 계산 예시이며 회수 기간을 보장하지 않습니다.'],
+      cost:['창업비용', '3,500', '만원~', '※ 베드 1대 기준 인테리어·장비 금액입니다. 가맹비·교육비, 초도 제품·간판·철거·냉난방, 점포 보증금, 부가세는 별도입니다.'],
       day:['일매출', '989', '만원', '※ 989만원은 동탄 직영점(27평)의 하루 최고 매출이며 가맹점 매출을 보장하지 않습니다.']
     };
     var hv = HV[new URLSearchParams(location.search).get('v')], ha = $('.hero .h1-a');
