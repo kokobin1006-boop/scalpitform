@@ -266,8 +266,23 @@ textarea.note{width:100%;min-height:40px;max-height:120px;background:#0f0b0c;bor
     document.getElementById('errTop').hidden = true;
     document.getElementById('live').classList.remove('off');
     state.all = d.data || [];
+    safeRender();
+  }
+
+  // 메모·상태를 고르는 중에는 표를 다시 그리지 않는다 (쓰던 글이 날아가지 않게)
+  var pendingRender = false;
+  function editing(){
+    var el = document.activeElement;
+    return !!(el && el.closest && el.closest('#rows') && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT'));
+  }
+  function safeRender(){
+    if(editing()){ pendingRender = true; return; }
+    pendingRender = false;
     render();
   }
+  document.getElementById('rows').addEventListener('focusout', function(){
+    setTimeout(function(){ if(pendingRender && !editing()) safeRender(); }, 80);
+  });
 
   function render(){
     var all = state.all;
@@ -311,11 +326,18 @@ textarea.note{width:100%;min-height:40px;max-height:120px;background:#0f0b0c;bor
       });
     });
     rows.querySelectorAll('textarea.note').forEach(function(ta){
-      var t;
+      var t, saved = ta.value;
+      function save(){
+        clearTimeout(t);
+        if(ta.value === saved) return;
+        saved = ta.value;
+        patch(ta.dataset.id, {note: ta.value});
+      }
       ta.addEventListener('input', function(){
         clearTimeout(t);
-        t = setTimeout(function(){ patch(ta.dataset.id, {note: ta.value}); }, 700);
+        t = setTimeout(save, 700);
       });
+      ta.addEventListener('blur', save);
     });
   }
 
@@ -357,7 +379,7 @@ textarea.note{width:100%;min-height:40px;max-height:120px;background:#0f0b0c;bor
       if(d.success && d.lead){
         var i = state.all.findIndex(function(x){return x.id === d.lead.id});
         if(i>=0) state.all[i] = d.lead;
-        render();
+        safeRender();
       }
     });
   }
