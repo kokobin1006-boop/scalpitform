@@ -500,7 +500,7 @@ function adminName(req) {
 function clip(v, n) { return String(v == null ? '' : v).slice(0, n); }
 
 // ── 새 신청 슬랙 알림 ─────────────────────────────────────────────────────
-// Railway 변수 SLACK_WEBHOOK_URL(슬랙 '수신 웹후크' 주소)이 있으면, 신청이 저장될 때 그 채널로 알림을 보냅니다.
+// Railway 변수 SLACK_WEBHOOK_URL(슬랙 '수신 웹후크' 주소)이 있으면, 가맹 상담 신청이 저장될 때 그 채널로 알림을 보냅니다. (아카데미·채용 지원은 알림 없음)
 // 변수가 없으면 아무것도 안 하고, 알림이 실패해도 신청 저장·응답에는 영향이 없습니다(기다리지 않음).
 const SITE_URL = 'https://scalpitform.com';
 function slackEsc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
@@ -582,14 +582,6 @@ app.post('/api/academy/lead', async (req, res) => {
       dup: await academyFindByPhone(phone),
     };
     const id = await academyInsert(lead);
-    const ses = { both: '아무 날짜', waitlist: '다음 기수 알림' }[lead.session] || lead.session.replace(/^(\d\d)(\d\d)$/, (_, m, d) => `${+m}/${+d}`);
-    notifySlack([
-      notifyHead('아카데미 신청', id, lead.dup),
-      `${slackEsc(name)} · ${fmtPhone(phone)}`,
-      [`희망 날짜 ${ses}`, lead.purpose && `목적 ${lead.purpose}`].filter(Boolean).join(' · '),
-      `유입: ${slackEsc(leadSource(attr, lead.landing))}`,
-      `<${SITE_URL}/academy/admin|관리 화면 열기>`,
-    ]);
     res.json({ ok: true, id, token: lead.token });
   } catch (e) {
     console.error('academy lead save failed:', e.message);
@@ -772,15 +764,6 @@ app.post('/api/join/application', async (req, res) => {
       dup: await joinFindByPhone(phone),
     };
     const id = await joinInsert(application);
-    const BR = { dongtan: '동탄', cheonan: '천안', gwanggyo: '광교', apgujeong: '압구정', any: '어디든' };
-    const CR = { none: '신입', under1: '1년 미만', under3: '3년 미만', '1to3': '1~3년', over3: '3년 이상' };
-    notifySlack([
-      notifyHead('채용 지원', id, application.dup),
-      `${slackEsc(name)} · ${fmtPhone(phone)}`,
-      `희망 지점 ${branches.map(v => BR[v] || v).join(', ')} · 경력 ${CR[career] || career}`,
-      application.field && `관련 경력: ${slackEsc(application.field)}`,
-      `<${SITE_URL}/join/admin|관리 화면 열기>`,
-    ]);
     res.json({ ok: true, id, dup: application.dup });
   } catch (e) {
     console.error('join application save failed:', e.message);
